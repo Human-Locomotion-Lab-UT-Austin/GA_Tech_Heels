@@ -200,9 +200,9 @@ by `build_participant_data_sheet.R`.
   readable sheet (methods, participant characteristics, step counts, and the
   Q1, Q2 and Q3 results tables). Regenerated on every run; do not edit by hand.
 - `output/tables/baseline_characteristics.csv`: baseline characteristics for
-  each participant, with mean (SD) by group.
+  each participant, with Avg (SE) by group.
 - `output/tables/step_counts_by_group.csv`: daily steps in heels and total
-  daily steps by group (n, mean, SD, range, participants missing).
+  daily steps by group (n, mean, SD, SE, range, participants missing).
 - `output/tables/step_counts_group_tests.csv`: Users - Nonusers comparison
   of each step count (difference, Welch 95% CI, Cohen's d, permutation P).
 - `output/tables/permutation_tests.csv`, `footwear_tests.csv`,

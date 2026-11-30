@@ -270,31 +270,34 @@ fmt_num <- function(x, digits) {
   if_else(is.na(x), "n/a", formatC(x, digits = digits, format = "f", big.mark = ","))
 }
 
-# Mean (SD) for a group, noting n when some participants have missing data
-fmt_mean_sd <- function(x, digits) {
+# Standard error of the mean
+se <- function(x) sd(x) / sqrt(length(x))
+
+# Avg (SE) for a group, noting n when some participants have missing data
+fmt_avg_se <- function(x, digits) {
   n_total <- length(x)
   x <- x[!is.na(x)]
-  out <- paste0(fmt_num(mean(x), digits), " (", fmt_num(sd(x), digits), ")")
+  out <- paste0(fmt_num(mean(x), digits), " (", fmt_num(se(x), digits), ")")
   if (length(x) < n_total) paste0(out, " [n = ", length(x), "]") else out
 }
 
 summarize_baseline <- function(df, label) {
   tibble(Participant = label, Group = "",
          Sex = paste0(sum(df$Sex == "F"), " F / ", sum(df$Sex == "M"), " M"),
-         !!!imap(baseline_digits, ~ fmt_mean_sd(df[[.y]], .x)))
+         !!!imap(baseline_digits, ~ fmt_avg_se(df[[.y]], .x)))
 }
 
-# Table: individual participants, then mean (SD) by group and overall.
+# Table: individual participants, then Avg (SE) by group and overall.
 # No significance tests: with 4 per group they have almost no power, and a
 # non-significant P would wrongly suggest the groups were comparable.
 baseline_table <- bind_rows(
   baseline |> mutate(across(all_of(names(baseline_digits)), ~ fmt_num(.x, baseline_digits[[cur_column()]]))) |>
     filter(Group == "Nonuser"),
-  summarize_baseline(filter(baseline, Group == "Nonuser"), "Nonusers, mean (SD)"),
+  summarize_baseline(filter(baseline, Group == "Nonuser"), "Nonusers, Avg (SE)"),
   baseline |> mutate(across(all_of(names(baseline_digits)), ~ fmt_num(.x, baseline_digits[[cur_column()]]))) |>
     filter(Group == "User"),
-  summarize_baseline(filter(baseline, Group == "User"), "Users, mean (SD)"),
-  summarize_baseline(baseline, "All, mean (SD)")
+  summarize_baseline(filter(baseline, Group == "User"), "Users, Avg (SE)"),
+  summarize_baseline(baseline, "All, Avg (SE)")
 )
 print(baseline_table, n = Inf, width = Inf)
 write_csv(baseline_table, file.path(table_dir, "baseline_characteristics.csv"))
@@ -859,7 +862,7 @@ step_counts <- d |>
   )
 stopifnot(all(step_counts$n_values == 2)) # Pre and Post rows must hold the same step counts
 
-# Mean, SD and range of daily step counts by group (one value per participant).
+# Mean, SD, SE and range of daily step counts by group (one value per participant).
 # Participants without a step count are left out and n shows how many remain.
 step_summary <- step_counts |>
   pivot_longer(c(HTDSteps, TotalSteps), names_to = "measure", values_to = "steps") |>
@@ -870,7 +873,8 @@ step_summary <- step_counts |>
     n       = sum(!is.na(steps)),
     mean    = mean(steps, na.rm = TRUE),
     sd      = sd(steps, na.rm = TRUE),
-    min     = min(steps, na.rm = TRUE),
+    se      = sd / sqrt(n),
+    min   = min(steps, na.rm = TRUE),
     max     = max(steps, na.rm = TRUE),
     missing = paste(ParticipantID[is.na(steps)], collapse = ", "),
     .groups = "drop"
@@ -1337,7 +1341,7 @@ footwear_measures <- tribble(
 
 # Flats and heels values for the same participants and visits as the Q2 tests:
 # each participant's mean over the visits with both conditions, then the group
-# mean (SD). heels mean - flats mean equals the tested mean difference.
+# Avg (SE). heels mean - flats mean equals the tested mean difference.
 footwear_levels <- d |>
   transmute(
     ParticipantID, Time,
@@ -1356,8 +1360,8 @@ footwear_levels <- d |>
   group_by(measure, ParticipantID) |>
   summarize(heels = mean(heels), flats = mean(flats), .groups = "drop") |>
   group_by(measure = paste0(measure, "_diff")) |>
-  summarize(n_levels = n(), flats_mean = mean(flats), flats_sd = sd(flats),
-            heels_mean = mean(heels), heels_sd = sd(heels))
+  summarize(n_levels = n(), flats_mean = mean(flats), flats_se = se(flats),
+            heels_mean = mean(heels), heels_se = se(heels))
 
 q2_tests <- list(impact_Fr_diff = impact_GRF_test,
                  pushoff_Fr_diff = pushoff_GRF_test, EMA_pushoff_diff = EMA_test,
@@ -1375,11 +1379,11 @@ stopifnot(all(q2_summary$n_levels == q2_summary$n),
 # --- Tables for the sheet ---
 
 tbl_baseline <- baseline_table |>
-  filter(str_detect(Participant, "mean \\(SD\\)")) |>
+  filter(str_detect(Participant, "Avg \\(SE\\)")) |>
   select(-Group) |>
   rename(` ` = Participant)
 
-# Two rows per measure (Users, then Nonusers) with n, mean (SD) and range; the
+# Two rows per measure (Users, then Nonusers) with n, Avg (SE) and range; the
 # Users - Nonusers difference (Welch 95% CI), Cohen's d and permutation P are on
 # the first row of each measure. Plain text only (no HTML line breaks), so the
 # table reads correctly in any Markdown viewer.
@@ -1394,7 +1398,7 @@ tbl_steps <- step_summary |>
     Measure = if_else(first, measure, ""),
     Group = if_else(Compliance == "User", "Users", "Nonusers"),
     n = as.character(n),
-    `Mean (SD)` = paste0(fmt(mean, 0), " (", fmt(sd, 0), ")"),
+    `Avg (SE)` = paste0(fmt(mean, 0), " (", fmt(se, 0), ")"),
     Range = paste0(fmt(min, 0), " to ", fmt(max, 0)),
     `Users - Nonusers (95% CI)` = if_else(first, fmt_mean_ci(obs_diff, ci_low, ci_high, 0), ""),
     `Cohen's d` = if_else(first, fmt(cohens_d, 2), ""),
@@ -1429,15 +1433,15 @@ slack_rows <- list(Users = slack_user_test, Nonusers = slack_nonuser_test,
 slack_levels <- slack_data |>
   mutate(group = if_else(compliance == "User", "Users", "Nonusers")) |>
   group_by(group) |>
-  summarize(pre = paste0(fmt(mean(slack_pre), 1), " (", fmt(sd(slack_pre), 1), ")"),
-            post = paste0(fmt(mean(slack_post), 1), " (", fmt(sd(slack_post), 1), ")"))
+  summarize(pre = paste0(fmt(mean(slack_pre), 1), " (", fmt(se(slack_pre), 1), ")"),
+            post = paste0(fmt(mean(slack_post), 1), " (", fmt(se(slack_post), 1), ")"))
 tbl_slack <- imap(slack_rows, function(t, name) {
   lv <- filter(slack_levels, group == name)
   tibble(
     Comparison = name,
     n = as.character(t$n),
-    `Pre, mean (SD)` = if (nrow(lv) == 1) lv$pre else "",
-    `Post, mean (SD)` = if (nrow(lv) == 1) lv$post else "",
+    `Pre, Avg (SE)` = if (nrow(lv) == 1) lv$pre else "",
+    `Post, Avg (SE)` = if (nrow(lv) == 1) lv$post else "",
     `Mean change, mm (95% CI)` = fmt_mean_ci(t$obs_diff, t$ci_low, t$ci_high, 1),
     Increased = if (is.null(t$n_positive)) "n/a" else paste0(t$n_positive, " of ", t$n),
     `Cohen's d` = if (is.null(t$cohens_d)) "n/a" else fmt(t$cohens_d, 2),
@@ -1452,8 +1456,8 @@ tbl_q2 <- q2_summary |>
     Measure = label,
     Units = units,
     n = as.character(n),
-    `Flats, mean (SD)` = paste0(fmt(flats_mean, digits), " (", fmt(flats_sd, digits), ")"),
-    `Heels, mean (SD)` = paste0(fmt(heels_mean, digits), " (", fmt(heels_sd, digits), ")"),
+    `Flats, Avg (SE)` = paste0(fmt(flats_mean, digits), " (", fmt(flats_se, digits), ")"),
+    `Heels, Avg (SE)` = paste0(fmt(heels_mean, digits), " (", fmt(heels_se, digits), ")"),
     `Heels - flats (95% CI)` = fmt_mean_ci(obs_diff, ci_low, ci_high, digits),
     `Heels > flats` = paste0(n_positive, " of ", n),
     P = fmt_pval(p_val),
@@ -1510,7 +1514,7 @@ summary_lines <- c(
   "",
   "## 1. Participants and intervention exposure",
   "",
-  "**Table 1.** Baseline characteristics at the Pre visit, mean (SD). Individual values are in `output/tables/baseline_characteristics.csv`.",
+  "**Table 1.** Baseline characteristics at the Pre visit, Avg (SE). Individual values are in `output/tables/baseline_characteristics.csv`.",
   "",
   md_table(tbl_baseline),
   paste0("**Table 2.** Daily step counts during the intervention (one average per participant) ",
