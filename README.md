@@ -157,11 +157,12 @@ Versions used for the poster analysis:
 These are described in more detail in [`DATA.md`](DATA.md) and the script
 comments.
 
-- **AT length and cross-sectional area are not analyzed:** those
-  measurements were not reliable enough. AT length is still used as the
-  tendon slack length `Lo` in the strain calculation. The heels-vs-flats
-  comparison is unaffected because both conditions share the same `Lo`, but
-  absolute strain values and comparisons between visits inherit its error.
+- **AT cross-sectional area is not analyzed:** that measurement was not
+  reliable enough.
+- **AT length is the tendon slack length `Lo`** in the strain calculation.
+  Both footwear conditions at a visit share the same `Lo`, so it does not
+  affect the heels-vs-flats comparison. Its Pre to Post change is analyzed
+  in the summary sheet (Table 4).
 - **GJ03's Pre treadmill visit is excluded** because stance detection failed
   on that trial.
 - **SE15's Post force-plate data were recorded at 2,000 Hz** instead of

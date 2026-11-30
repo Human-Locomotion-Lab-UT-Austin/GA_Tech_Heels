@@ -334,6 +334,25 @@ stiffness_group_test <- group_perm_test(diff_data$k_lin, diff_data$compliance)
 stiffness_user_test    <- sign_flip_test(users$k_lin)
 stiffness_nonuser_test <- sign_flip_test(nonusers$k_lin)
 
+# Secondary: Pre to Post change in AT slack length (ATLength, mm), tested the
+# same way as stiffness: Users vs Nonusers by group permutation, and within
+# each group by sign flip (descriptive, min. attainable P = 0.125). The change
+# is analyzed in mm rather than %, since baselines are similar in both groups.
+# Slack length does not enter the stiffness calculation (k_lin is force over
+# elongation), but it is the reference length for strain, so a change in it
+# affects comparisons of strain between visits.
+slack_data <- d |>
+  group_by(ParticipantID) |>
+  summarize(
+    compliance = Compliance[Time == "Pre"],
+    slack_pre  = ATLength[Time == "Pre"],
+    slack_post = ATLength[Time == "Post"],
+    slack_change = slack_post - slack_pre # mm
+  )
+slack_group_test   <- group_perm_test(slack_data$slack_change, slack_data$compliance)
+slack_user_test    <- sign_flip_test(filter(slack_data, compliance == "User")$slack_change)
+slack_nonuser_test <- sign_flip_test(filter(slack_data, compliance == "Nonuser")$slack_change)
+
 
 # 6. Q2: Heels vs flats loading and strain -------------------------------------
 
@@ -377,13 +396,17 @@ print(footwear_by_time, width = Inf)
 
 # 7. Summary of permutation tests ----------------------------------------------
 
-# obs_diff units: % change for stiffness (Pre to Post); BW (GRF, AT force),
+# obs_diff units: % change for stiffness (Pre to Post); mm for slack length
+# (Pre to Post); BW (GRF, AT force),
 # unitless (EMA), % strain, and % strain * s for the heels - flats comparisons. ci_low / ci_high give the
 # 95% CI for obs_diff. role marks which P values are used for inference.
 perm_results <- list(
   "Stiffness change, Users - Nonusers" = stiffness_group_test,
   "Stiffness change, Users"            = stiffness_user_test,
   "Stiffness change, Nonusers"         = stiffness_nonuser_test,
+  "Slack length change, Users - Nonusers" = slack_group_test,
+  "Slack length change, Users"         = slack_user_test,
+  "Slack length change, Nonusers"      = slack_nonuser_test,
   "Impact peak GRF, heels - flats"     = impact_GRF_test,
   "Push-off peak GRF, heels - flats"   = pushoff_GRF_test,
   "EMA at push-off GRF peak, heels - flats" = EMA_test,
@@ -394,7 +417,9 @@ perm_results <- list(
 ) |>
   map(as_tibble) |>
   bind_rows(.id = "test") |>
-  mutate(role = if_else(str_detect(test, ", (Users|Nonusers)$"), "descriptive", "inferential")) |>
+  mutate(role = case_when(str_detect(test, ", (Users|Nonusers)$") ~ "descriptive",
+                          str_detect(test, "^Slack length") ~ "secondary",
+                          TRUE ~ "inferential")) |>
   select(test, role, n, obs_diff, sd, ci_low, ci_high, n_positive, cohens_d, p_val, min_p, method)
 print(perm_results, width = Inf)
 
@@ -673,7 +698,7 @@ pre_post_positions <- function(data) {
 # heels. Bars are group means and error bars are SE (mean_se); points are
 # individual participants. The statistics (within-group mean change and 95% CI,
 # between-group P, slope, r and P) go in the legend; they are in
-# output/statistics_summary.md (Tables 3 and 6).
+# output/statistics_summary.md (Tables 3 and 7).
 
 # Panel titles at 9 pt, with a smaller top margin than theme_jap because the
 # panel letters sit beside the title
@@ -1397,6 +1422,31 @@ tbl_q1 <- imap(q1_rows, function(t, name) {
 }) |>
   bind_rows()
 
+# Slack length: Pre and Post group means with the within-group change, then
+# the Users - Nonusers difference in change
+slack_rows <- list(Users = slack_user_test, Nonusers = slack_nonuser_test,
+                   `Users - Nonusers` = slack_group_test)
+slack_levels <- slack_data |>
+  mutate(group = if_else(compliance == "User", "Users", "Nonusers")) |>
+  group_by(group) |>
+  summarize(pre = paste0(fmt(mean(slack_pre), 1), " (", fmt(sd(slack_pre), 1), ")"),
+            post = paste0(fmt(mean(slack_post), 1), " (", fmt(sd(slack_post), 1), ")"))
+tbl_slack <- imap(slack_rows, function(t, name) {
+  lv <- filter(slack_levels, group == name)
+  tibble(
+    Comparison = name,
+    n = as.character(t$n),
+    `Pre, mean (SD)` = if (nrow(lv) == 1) lv$pre else "",
+    `Post, mean (SD)` = if (nrow(lv) == 1) lv$post else "",
+    `Mean change, mm (95% CI)` = fmt_mean_ci(t$obs_diff, t$ci_low, t$ci_high, 1),
+    Increased = if (is.null(t$n_positive)) "n/a" else paste0(t$n_positive, " of ", t$n),
+    `Cohen's d` = if (is.null(t$cohens_d)) "n/a" else fmt(t$cohens_d, 2),
+    P = fmt_pval(t$p_val),
+    `Min. attainable P` = fmt_pval(t$min_p)
+  )
+}) |>
+  bind_rows()
+
 tbl_q2 <- q2_summary |>
   transmute(
     Measure = label,
@@ -1425,7 +1475,7 @@ tbl_q2_visits <- footwear_by_time |>
     `Min. attainable P` = fmt_pval(min_p)
   )
 
-# Table 6 reports the primary predictor only. The supplementary push-off GRF
+# Table 7 reports the primary predictor only. The supplementary push-off GRF
 # regression stays in reg_results (output/tables/regressions.csv) and its
 # figure, supp_pushoff_grf_reg_fig.pdf.
 tbl_q3 <- reg_results |>
@@ -1473,24 +1523,27 @@ summary_lines <- c(
          "with 3 per group a non-significant P does not show the groups were equivalent."),
   "",
   md_table(tbl_steps),
-  "## 2. Q1: Change in AT stiffness, Pre to Post",
+  "## 2. Q1: Change in AT stiffness and slack length, Pre to Post",
   "",
   "**Table 3.** % change in linear AT stiffness. Users vs Nonusers is the primary test; within-group P values are descriptive.",
   "",
   md_table(tbl_q1),
   "Note: Users started with lower stiffness than Nonusers (Table 1). A lower baseline gives a larger % change for the same absolute change and may also reflect regression to the mean; with 4 per group this cannot be adjusted for.",
   "",
+  "**Table 4.** Pre to Post change in AT slack length (mm), tested as in Table 3 (Users vs Nonusers by exact group permutation with Welch 95% CI; within-group sign-flip tests are descriptive). Slack length is not used to calculate stiffness, but it is the reference length for strain, so a change in it affects strain comparisons between visits.",
+  "",
+  md_table(tbl_slack),
   "## 3. Q2: Walking in heels vs flats",
   "",
-  "**Table 4.** Per-participant values averaged across the visits with both conditions. GJ03 Pre is excluded (stance detection failed); BO11 Pre and DF07 Post have no walking data, and DF07 Pre has heels only.",
+  "**Table 5.** Per-participant values averaged across the visits with both conditions. GJ03 Pre is excluded (stance detection failed); BO11 Pre and DF07 Post have no walking data, and DF07 Pre has heels only.",
   "",
   md_table(tbl_q2),
-  "**Table 5.** Robustness: the same comparison within each visit.",
+  "**Table 6.** Robustness: the same comparison within each visit.",
   "",
   md_table(tbl_q2_visits),
   "## 4. Q3: Dose-response",
   "",
-  "**Table 6.** Regression of % change in AT stiffness on daily steps in heels. The slope is the % change per additional 1,000 steps/day sustained over the intervention (89-111 days).",
+  "**Table 7.** Regression of % change in AT stiffness on daily steps in heels. The slope is the % change per additional 1,000 steps/day sustained over the intervention (89-111 days).",
   "",
   md_table(tbl_q3),
   ""

@@ -42,11 +42,9 @@ study (AA17, CP12, JS16, LQ17, SB06, SG01, TL05) and group averages
   are at 1,000 Hz. `analyze_participant.m` and `export_stance_curves.m` detect
   this, low-pass filter at the native rate, and downsample to 1,000 Hz before
   aligning with the moment data.
-- **AT length (`ATLength`, used as `Lo`) and cross-sectional area (`CSA`) are
-  not reliable enough to analyze.** For example, length changes of up to 20%
-  in about 100 days, recorded in 2.5–5 mm steps. They remain in the data
-  files because `Lo` is part of the strain calculation and `CSA` of `E` (see
-  below).
+- **AT cross-sectional area (`CSA`) is not reliable enough to analyze.** It
+  remains in the data files because it is part of `E` (see below). AT length
+  (`ATLength`) is used as the slack length `Lo` in the strain calculation.
 
 ---
 
@@ -76,7 +74,7 @@ expected format.
 | `lin_k` | N/mm | Linear AT stiffness at that visit |
 | `rest_AtMA` | m | Resting AT moment arm (used to scale a generic moment arm–angle curve) |
 | `CSA` | mm² | AT cross-sectional area (unreliable; used only for `E`) |
-| `Lo` | mm | AT slack length (unreliable; used in the strain calculation) |
+| `Lo` | mm | AT slack length (used in the strain calculation) |
 
 ## `data/processed/`: MATLAB output
 
@@ -166,7 +164,7 @@ columns are entered by hand.
 | `Mass` | kg | Measured at that visit |
 | `Sex` | n/a | `M` or `F` |
 | `ATMomentArm` | m | Resting AT moment arm |
-| `ATLength` | mm | AT slack length (**unreliable, not analyzed**) |
+| `ATLength` | mm | AT slack length; its Pre to Post change is analyzed in Table 4 of `output/statistics_summary.md` |
 | `k_lin` | N/mm | Linear AT stiffness |
 | `CSA` | mm² | AT cross-sectional area (**unreliable, not analyzed**) |
 | `{heels,flats}_EMA` | unitless | = `mean_peak_Fmtu_EMA` |
