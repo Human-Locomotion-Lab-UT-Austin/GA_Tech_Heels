@@ -261,7 +261,7 @@ baseline <- d |>
   arrange(Group, Participant)
 
 # Decimal places shown for each numeric column
-baseline_digits <- c(`Age (y)` = 0, `Height (cm)` = 1, `Mass (kg)` = 1, `BMI (kg/m^2)` = 1,
+baseline_digits <- c(`Age (y)` = 1, `Height (cm)` = 1, `Mass (kg)` = 1, `BMI (kg/m^2)` = 1,
                      `AT moment arm (mm)` = 0, `AT stiffness (N/mm)` = 0,
                      `Intervention (days)` = 0, `Steps in heels per day` = 0,
                      `Total steps per day` = 0)
