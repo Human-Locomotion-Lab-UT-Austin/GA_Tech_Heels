@@ -752,14 +752,25 @@ stiffness_steps_fig <- reg_fig(
   theme_jap_titled +
   theme(plot.margin = margin(2, 12, 2, 4)) # room for the last x tick label and the x-axis title
 
-# Square figure: panels fill their cells instead of being square, and the
-# bottom row is slightly taller to hold panel D's x-axis title, so the two
-# rows' plotting areas match with no blank band between the rows
-combined_stiffness_fig <- jap_combine(
-  list(stiffness_users_fig, stiffness_nonusers_fig, stiffness_diff_fig, stiffness_steps_fig) |>
-    map(~ .x + theme(aspect.ratio = NULL)),
-  ncol = 2, rel_heights = c(1, 1.08)
-)
+# Square figure: panels fill their cells instead of being square. Panels are
+# aligned by column (left and right edges) only: aligning top and bottom
+# edges across all four panels would give the top row the same bottom space
+# as panel D's x-axis title, leaving a blank band below the Pre / Post
+# labels. Panel C gets a blank x-axis title so its plotting area matches
+# panel D's. The bottom row is taller by the height of that title, so the two
+# rows' plotting areas match.
+stiffness_panels <- list(
+  stiffness_users_fig    + theme(plot.margin = margin(2, 2, 6, 4)), # 6 pt below Pre / Post
+  stiffness_nonusers_fig + theme(plot.margin = margin(2, 2, 6, 4)),
+  stiffness_diff_fig     + labs(x = " ") + theme(axis.title.x = element_text(size = 8, margin = margin(t = 3))),
+  stiffness_steps_fig
+) |>
+  map(~ .x + theme(aspect.ratio = NULL))
+combined_stiffness_fig <- ggdraw() +
+  draw_plot(plot_grid(plotlist = stiffness_panels, ncol = 2, rel_heights = c(1, 1.02),
+                      labels = LETTERS[1:4], label_size = 10, label_fontfamily = "Helvetica",
+                      align = "v", axis = "lr")) +
+  theme(plot.background = element_rect(fill = "white", color = NA))
 combined_stiffness_fig
 save_fig(combined_stiffness_fig, "users_vs_nonusers_stiffness_fig.pdf", width = jap_width, height = jap_width)
 
