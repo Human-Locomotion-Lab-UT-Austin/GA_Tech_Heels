@@ -1157,10 +1157,10 @@ stance_panel <- function(y, y_label, show_legend = FALSE, show_x_title = FALSE,
     geom_line(linewidth = 0.6) +
     stance_x_scale_jap +
     y_scale +
-    # Flats in col_light, dashed so the light color stays visible
+    # Flats in col_light, heels in col_dark, both solid
     scale_color_manual(name = NULL, values = c("FLAT" = col_light, "HEEL" = col_dark),
                        breaks = c("FLAT", "HEEL"), labels = c("Flats", "Heels")) +
-    scale_linetype_manual(name = NULL, values = c("FLAT" = "dashed", "HEEL" = "solid"),
+    scale_linetype_manual(name = NULL, values = c("FLAT" = "solid", "HEEL" = "solid"),
                           breaks = c("FLAT", "HEEL"), labels = c("Flats", "Heels")) +
     labs(y = y_label) +
     theme_wcb() +
