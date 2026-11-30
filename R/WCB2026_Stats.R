@@ -526,7 +526,7 @@ paired_box_fig <- function(data, y, line_group, x_labels, title, subtitle, y_lab
 # r and the permutation P for the primary predictor, and r with its 95% CI for
 # supplementary predictors (see section 8)
 reg_fig <- function(predictor, x_label, x_scale, title = NULL, axis_title_size = 26,
-                    point_size = 6, line_width = 1) {
+                    point_size = 6, line_width = 1, line_color = col_dark) {
   res <- filter(reg_results, .data$predictor == !!predictor)
   f <- function(v) formatC(v, digits = 2, format = "f")
   f1 <- function(v) formatC(v, digits = 1, format = "f", flag = "+")
@@ -539,7 +539,7 @@ reg_fig <- function(predictor, x_label, x_scale, title = NULL, axis_title_size =
   }
   ggplot(reg_data, aes(x = .data[[predictor]], y = k_lin, color = ParticipantID)) +
     geom_point(size = point_size, alpha = 0.7) +
-    geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = col_dark,
+    geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = line_color,
                 linewidth = line_width, fullrange = TRUE) +
     x_scale +
     scale_y_continuous(breaks = seq(-40, 40, by = 10)) +
@@ -678,8 +678,8 @@ pre_post_positions <- function(data) {
 # Panel titles at 9 pt, with a smaller top margin than theme_jap because the
 # panel letters sit beside the title
 theme_jap_titled <- theme(
-  plot.title  = element_text(size = 9, hjust = 0.5, margin = margin(b = 4)),
-  plot.margin = margin(4, 6, 4, 4)
+  plot.title  = element_text(size = 9, hjust = 0.5, margin = margin(b = 3)),
+  plot.margin = margin(2, 2, 0, 4) # small margins (left margin keeps the y-axis titles clear of the panel letters) keep the panels close together
 )
 
 # Bar = mean, error bar = SE, at bar_x; points (and lines, if line_group is
@@ -745,12 +745,12 @@ stiffness_diff_fig <- diff_data |>
 stiffness_steps_fig <- reg_fig(
   "htd_steps", "Steps in Heels per Day",
   scale_x_continuous(breaks = c(0, 2, 4), limits = c(0, 4), labels = scales::label_comma(scale = 1000)),
-  point_size = 1.5, line_width = 0.5
+  point_size = 1.5, line_width = 0.5, line_color = "black"
 ) +
   labs(title = "Steps in Heels", subtitle = NULL) +
   theme_jap +
   theme_jap_titled +
-  theme(plot.margin = margin(4, 14, 4, 4)) # room for the last x tick label
+  theme(plot.margin = margin(2, 12, 2, 4)) # room for the last x tick label and the x-axis title
 
 # Square figure: panels fill their cells instead of being square, and the
 # bottom row is slightly taller to hold panel D's x-axis title, so the two
