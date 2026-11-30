@@ -1194,7 +1194,7 @@ padded_limits <- function(x) {
 # expansion), so each bar is drawn from the bottom of the axis up to the mean.
 # Two short diagonal lines across the y-axis near its bottom mark the break.
 summary_bar_panel <- function(y, y_label) {
-  y_lims    <- padded_limits(pull(heels_flats_comp, {{ y }}))
+  y_lims    <- padded_limits(pull(heels_flats_comp, {{ y }})) # axis range unchanged
   y_bottom  <- y_lims[1] - 0.05 * diff(y_lims)           # bottom of the axis (5% expansion)
   y_top     <- y_lims[2] + 0.05 * diff(y_lims)
   y_breaks  <- scales::breaks_extended()(c(y_bottom, y_top)) # same ticks as the box plots
@@ -1206,6 +1206,11 @@ summary_bar_panel <- function(y, y_label) {
   bar_half  <- 0.16
   plot_data <- heels_flats_comp |>
     filter(!is.na({{ y }})) |>
+    # only participant-visits with both conditions (drops DF07 Pre, heels
+    # only), matching the time series (section 14) and the Q2 tests
+    group_by(ParticipantID, Time) |>
+    filter(n_distinct(Condition) == 2) |>
+    ungroup() |>
     # points moved toward the center (from 1.7 / 2.3), clear of the bar edges
     # at 1.66 / 2.34
     mutate(pair_id = paste(ParticipantID, Time),
