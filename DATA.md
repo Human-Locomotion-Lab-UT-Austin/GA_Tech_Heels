@@ -201,6 +201,9 @@ by `build_participant_data_sheet.R`.
   Q1, Q2 and Q3 results tables). Regenerated on every run; do not edit by hand.
 - `output/tables/baseline_characteristics.csv`: baseline characteristics for
   each participant, with Avg (SE) by group.
+- `output/tables/baseline_group_tests.csv`: Users - Nonusers comparison of
+  each baseline characteristic (exact group permutation test; Fisher's exact
+  test for sex).
 - `output/tables/step_counts_by_group.csv`: daily steps in heels and total
   daily steps by group (n, mean, SD, SE, range, participants missing).
 - `output/tables/step_counts_group_tests.csv`: Users - Nonusers comparison

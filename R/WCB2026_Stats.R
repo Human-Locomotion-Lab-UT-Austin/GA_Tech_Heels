@@ -288,8 +288,6 @@ summarize_baseline <- function(df, label) {
 }
 
 # Table: individual participants, then Avg (SE) by group and overall.
-# No significance tests: with 4 per group they have almost no power, and a
-# non-significant P would wrongly suggest the groups were comparable.
 baseline_table <- bind_rows(
   baseline |> mutate(across(all_of(names(baseline_digits)), ~ fmt_num(.x, baseline_digits[[cur_column()]]))) |>
     filter(Group == "Nonuser"),
@@ -301,6 +299,32 @@ baseline_table <- bind_rows(
 )
 print(baseline_table, n = Inf, width = Inf)
 write_csv(baseline_table, file.path(table_dir, "baseline_characteristics.csv"))
+
+# Users - Nonusers comparison of each baseline characteristic: exact group
+# permutation test (Welch 95% CI, Cohen's d) for the numeric columns, and
+# Fisher's exact test for sex. With 4 per group these tests have little power,
+# so a non-significant P does not show that the groups were comparable.
+baseline_group_tests <- names(baseline_digits) |>
+  set_names() |>
+  map(~ as_tibble(group_perm_test(baseline[[.x]], baseline$Group))) |>
+  bind_rows(.id = "characteristic")
+sex_counts <- table(baseline$Group, baseline$Sex)
+# Smallest Fisher P possible with these margins: test every attainable table
+sex_min_p <- min(map_dbl(
+  max(0, sum(sex_counts[, 1]) - sum(sex_counts[2, ])):min(sum(sex_counts[1, ]), sum(sex_counts[, 1])),
+  function(a) {
+    r1 <- sum(sex_counts[1, ]); c1 <- sum(sex_counts[, 1]); n <- sum(sex_counts)
+    fisher.test(matrix(c(a, c1 - a, r1 - a, n - r1 - c1 + a), 2))$p.value
+  }
+))
+baseline_group_tests <- bind_rows(
+  tibble(characteristic = "Sex", n = nrow(baseline),
+         p_val = fisher.test(sex_counts)$p.value, min_p = sex_min_p,
+         method = "Fisher's exact"),
+  baseline_group_tests
+)
+print(baseline_group_tests, width = Inf)
+write_csv(baseline_group_tests, file.path(table_dir, "baseline_group_tests.csv"))
 
 
 # 5. Q1: Pre to Post change in AT stiffness ------------------------------------
@@ -1315,7 +1339,7 @@ save_fig(stance_summary_fig, "flats_vs_heels_stance_summary_fig.pdf", width = ja
 # (digits may differ by row, so each value is formatted separately)
 fmt <- function(x, digits, flag = "") {
   map2_chr(x, rep_len(digits, length(x)), function(v, dg) {
-    if (is.na(v)) "n/a" else formatC(v, digits = dg, format = "f", big.mark = ",", flag = flag)
+    if (is.na(v)) "n/a" else formatC(round(v, dg) + 0, digits = dg, format = "f", big.mark = ",", flag = flag)
   })
 }
 fmt_s <- function(x, digits) fmt(x, digits, flag = "+")
@@ -1378,10 +1402,24 @@ stopifnot(all(q2_summary$n_levels == q2_summary$n),
 
 # --- Tables for the sheet ---
 
-tbl_baseline <- baseline_table |>
-  filter(str_detect(Participant, "Avg \\(SE\\)")) |>
-  select(-Group) |>
-  rename(` ` = Participant)
+# Group summaries, then the Users - Nonusers comparison of each characteristic
+baseline_test_row <- function(label, f) {
+  vals <- map_chr(seq_len(nrow(baseline_group_tests)), ~ f(baseline_group_tests[.x, ]))
+  as_tibble(as.list(set_names(c(label, vals), c(" ", baseline_group_tests$characteristic))))
+}
+tbl_baseline <- bind_rows(
+  baseline_table |>
+    filter(str_detect(Participant, "Avg \\(SE\\)")) |>
+    select(-Group) |>
+    rename(` ` = Participant),
+  baseline_test_row("Users - Nonusers (95% CI)", function(t) {
+    if (t$characteristic == "Sex") return("")
+    fmt_mean_ci(t$obs_diff, t$ci_low, t$ci_high, baseline_digits[[t$characteristic]])
+  }),
+  baseline_test_row("Cohen's d", function(t) if (t$characteristic == "Sex") "" else fmt(t$cohens_d, 2)),
+  baseline_test_row("P", function(t) fmt_pval(t$p_val)),
+  baseline_test_row("Min. attainable P", function(t) fmt_pval(t$min_p))
+)
 
 # Two rows per measure (Users, then Nonusers) with n, Avg (SE) and range; the
 # Users - Nonusers difference (Welch 95% CI), Cohen's d and permutation P are on
@@ -1514,7 +1552,11 @@ summary_lines <- c(
   "",
   "## 1. Participants and intervention exposure",
   "",
-  "**Table 1.** Baseline characteristics at the Pre visit, Avg (SE). Individual values are in `output/tables/baseline_characteristics.csv`.",
+  paste0("**Table 1.** Baseline characteristics at the Pre visit, Avg (SE), and the Users - Nonusers ",
+         "difference in each (exact group permutation test with Welch 95% CI and Cohen's d; ",
+         "Fisher's exact test for sex). Participants without a step count are left out of that comparison. ",
+         "With 4 per group these tests have little power, so a non-significant P does not show the groups were comparable. ",
+         "Individual values are in `output/tables/baseline_characteristics.csv`."),
   "",
   md_table(tbl_baseline),
   paste0("**Table 2.** Daily step counts during the intervention (one average per participant) ",
