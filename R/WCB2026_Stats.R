@@ -16,10 +16,13 @@
 #       strain, and AT strain impulse relative to flats?
 #   Q3. Did the change in AT stiffness scale with daily steps in heels
 #       (dose-response)?
+#   Q4. Did preferred walking speed differ between heels and flats, did it
+#       change in heels from Pre to Post, and did it differ from the 1.3 m/s
+#       speed of the walking trials?
 #
 # Statistical approach
-#   * Baseline characteristics are reported descriptively for every
-#     participant and by group, without significance tests.
+#   * Baseline characteristics are reported for every participant and by
+#     group, with Users - Nonusers permutation tests (Fisher's exact for sex).
 #   * Q1 primary inference: two-sided permutation test on the difference in
 #     mean Pre to Post change between Users and Nonusers (group labels
 #     reassigned without replacement).
@@ -43,6 +46,7 @@
 # Inputs
 #   data/analysis/participant_data_sheet_R.csv  one row per participant x timepoint
 #   data/analysis/heels_flats_comp.csv          long format footwear comparison
+#   data/raw/PWS (1).xlsx                       10 m walk times and preferred walking speed
 #   data/processed/stance_curves.csv            mean AT strain, resultant GRF and EMA moment
 #                                               arms over stance for each participant,
 #                                               visit and condition (run_batch_stance_curves.m)
@@ -517,6 +521,108 @@ reg_results <- reg_results |>
   mutate(perm_p_val = if_else(role == "primary", htd_slope_test$p_val, NA_real_),
          perm_min_p = if_else(role == "primary", htd_slope_test$min_p, NA_real_))
 print(reg_results, width = Inf)
+
+
+# 8b. Q4: Preferred walking speed (PWS) ----------------------------------------
+
+# data/raw/PWS (1).xlsx: time (s) to walk 10 m, three trials per footwear
+# condition (Flats, Experimental = heels) at the first (Pre), middle (Mid) and
+# final (Post) lab sessions. Rows 4-18 hold the trial times; rows 21-35 hold the
+# speed (m/s) from the average of the three trials. A 0 time means the session
+# was not done. Only the 8 participants in this analysis are used.
+pws_file <- file.path(repo_dir, "data", "raw", "PWS (1).xlsx")
+pws_sheet <- readxl::read_excel(pws_file, col_names = FALSE, .name_repair = "minimal") |>
+  as.data.frame()
+pws_cols <- tibble(Condition = rep(c("Flats", "Heels"), each = 3),
+                   Session = rep(c("Pre", "Mid", "Post"), 2),
+                   col = c(2, 5, 8, 12, 15, 18)) # first column of each block
+pws <- pmap(pws_cols, function(Condition, Session, col) {
+  times <- as.matrix(pws_sheet[4:18, col:(col + 2)]) |> apply(2, as.numeric)
+  times[times == 0] <- NA
+  tibble(ParticipantID = as.character(pws_sheet[21:35, 1]),
+         id_check = as.character(pws_sheet[4:18, 1]),
+         Condition, Session,
+         speed = as.numeric(pws_sheet[21:35, col]),
+         speed_from_times = 10 / rowMeans(times))
+}) |>
+  bind_rows()
+# The averaged rows must match the trial rows (same participant order and
+# speed = 10 m / mean trial time)
+stopifnot(all(pws$ParticipantID == pws$id_check),
+          all(is.na(pws$speed) == is.na(pws$speed_from_times)),
+          all(abs(pws$speed - pws$speed_from_times) < 1e-9, na.rm = TRUE))
+pws <- pws |>
+  select(ParticipantID, Condition, Session, speed) |>
+  inner_join(distinct(d, ParticipantID, Compliance), by = "ParticipantID") |>
+  mutate(Session = factor(Session, levels = c("Pre", "Mid", "Post")))
+stopifnot(n_distinct(pws$ParticipantID) == n_distinct(d$ParticipantID))
+write_csv(pws, file.path(table_dir, "preferred_walking_speed.csv"))
+
+pws_wide <- pws |>
+  pivot_wider(names_from = Condition, values_from = speed)
+
+# (a) Heels vs flats: sign-flip test on each participant's heels - flats
+# difference, averaged across the sessions with both conditions, and within
+# each session separately
+pws_footwear_rows <- c(list(`All sessions` = pws_wide |>
+                              filter(!is.na(Heels), !is.na(Flats)) |>
+                              group_by(ParticipantID) |>
+                              summarize(Flats = mean(Flats), Heels = mean(Heels))),
+                       split(filter(pws_wide, !is.na(Heels), !is.na(Flats)),
+                             pws_wide$Session[!is.na(pws_wide$Heels) & !is.na(pws_wide$Flats)]))
+pws_footwear_tests <- imap(pws_footwear_rows, function(df, name) {
+  t <- sign_flip_test(df$Heels - df$Flats)
+  tibble(Sessions = name, n = t$n, flats_mean = mean(df$Flats), flats_se = se(df$Flats),
+         heels_mean = mean(df$Heels), heels_se = se(df$Heels),
+         diff = t$obs_diff, diff_se = t$se, n_positive = t$n_positive,
+         p_val = t$p_val, min_p = t$min_p)
+}) |>
+  bind_rows()
+
+# (b) Heels PWS, Pre vs Post: sign-flip test on Post - Pre, all participants
+# (inferential) and within each group (descriptive, min. attainable P = 0.125)
+pws_heels_prepost <- pws |>
+  filter(Condition == "Heels", Session %in% c("Pre", "Post")) |>
+  pivot_wider(id_cols = c(ParticipantID, Compliance), names_from = Session, values_from = speed) |>
+  filter(!is.na(Pre), !is.na(Post))
+pws_prepost_tests <- list(
+  `All participants` = pws_heels_prepost,
+  Users = filter(pws_heels_prepost, Compliance == "User"),
+  Nonusers = filter(pws_heels_prepost, Compliance == "Nonuser")
+) |>
+  imap(function(df, name) {
+    t <- sign_flip_test(df$Post - df$Pre)
+    tibble(Comparison = name, n = t$n, pre_mean = mean(df$Pre), pre_se = se(df$Pre),
+           post_mean = mean(df$Post), post_se = se(df$Post),
+           diff = t$obs_diff, diff_se = t$se, n_positive = t$n_positive,
+           p_val = t$p_val, min_p = t$min_p)
+  }) |>
+  bind_rows()
+
+# (c) PWS vs the 1.3 m/s speed of the walking trials: sign-flip test of each
+# participant's PWS - 1.3, using the average across sessions and each session
+pws_vs_trial <- pws |>
+  filter(!is.na(speed)) |>
+  group_by(Condition, ParticipantID) |>
+  summarize(speed = mean(speed), .groups = "drop") |>
+  mutate(Session = "All sessions") |>
+  bind_rows(filter(pws, !is.na(speed)) |> mutate(Session = as.character(Session))) |>
+  mutate(Session = factor(Session, levels = c("All sessions", "Pre", "Mid", "Post"))) |>
+  group_by(Condition, Session) |>
+  summarize({
+    t <- sign_flip_test(speed, mu = 1.3)
+    tibble(n = t$n, mean = mean(speed), se = t$se, diff = t$obs_diff,
+           n_above = t$n_positive, p_val = t$p_val, min_p = t$min_p)
+  }, .groups = "drop")
+
+print(pws_footwear_tests, width = Inf)
+print(pws_prepost_tests, width = Inf)
+print(pws_vs_trial, width = Inf)
+write_csv(bind_rows(
+  mutate(pws_footwear_tests, test = "Heels - flats", .before = 1),
+  mutate(pws_prepost_tests, test = "Heels Post - Pre", .before = 1),
+  mutate(pws_vs_trial, test = "PWS - 1.3 m/s", .before = 1)
+), file.path(table_dir, "preferred_walking_speed_tests.csv"))
 
 
 # 9. Figure styling -----------------------------------------------------------
@@ -1537,6 +1643,41 @@ tbl_q3 <- reg_results |>
     `P (regression)` = fmt_pval(p_val)
   )
 
+# Q4: preferred walking speed. Per-participant speeds, then the three sets of tests
+tbl_pws_data <- pws |>
+  mutate(col = paste(Condition, Session)) |>
+  select(ParticipantID, Compliance, col, speed) |>
+  pivot_wider(names_from = col, values_from = speed) |>
+  arrange(desc(Compliance), ParticipantID) |>
+  mutate(Group = if_else(Compliance == "User", "User", "Nonuser"), .after = ParticipantID) |>
+  select(Participant = ParticipantID, Group, `Flats Pre`, `Flats Mid`, `Flats Post`,
+         `Heels Pre`, `Heels Mid`, `Heels Post`) |>
+  mutate(across(starts_with(c("Flats", "Heels")), ~ fmt(.x, 2)))
+
+tbl_pws_footwear <- pws_footwear_tests |>
+  transmute(Sessions, n = as.character(n),
+            `Flats, Avg (SE)` = fmt_est_se(flats_mean, flats_se, 2) |> str_remove("^\\+"),
+            `Heels, Avg (SE)` = fmt_est_se(heels_mean, heels_se, 2) |> str_remove("^\\+"),
+            `Heels - flats, Avg (SE)` = fmt_est_se(diff, diff_se, 2),
+            `Heels > flats` = paste0(n_positive, " of ", n),
+            P = fmt_pval(p_val), `Min. attainable P` = fmt_pval(min_p))
+
+tbl_pws_prepost <- pws_prepost_tests |>
+  transmute(Comparison, n = as.character(n),
+            `Pre, Avg (SE)` = fmt_est_se(pre_mean, pre_se, 2) |> str_remove("^\\+"),
+            `Post, Avg (SE)` = fmt_est_se(post_mean, post_se, 2) |> str_remove("^\\+"),
+            `Post - Pre, Avg (SE)` = fmt_est_se(diff, diff_se, 2),
+            Increased = paste0(n_positive, " of ", n),
+            P = fmt_pval(p_val), `Min. attainable P` = fmt_pval(min_p),
+            Role = if_else(Comparison == "All participants", "Inferential", "Descriptive"))
+
+tbl_pws_trial <- pws_vs_trial |>
+  transmute(Footwear = Condition, Sessions = as.character(Session), n = as.character(n),
+            `PWS, Avg (SE)` = fmt_est_se(mean, se, 2) |> str_remove("^\\+"),
+            `PWS - 1.3, Avg (SE)` = fmt_est_se(diff, se, 2),
+            `Above 1.3` = paste0(n_above, " of ", n),
+            P = fmt_pval(p_val), `Min. attainable P` = fmt_pval(min_p))
+
 # --- Write the sheet ---
 
 summary_lines <- c(
@@ -1596,6 +1737,25 @@ summary_lines <- c(
   "**Table 7.** Regression of % change in AT stiffness on daily steps in heels. The slope is the % change per additional 1,000 steps/day sustained over the intervention (89-111 days).",
   "",
   md_table(tbl_q3),
+  "## 5. Q4: Preferred walking speed",
+  "",
+  paste0("Preferred walking speed (PWS, m/s) is 10 m divided by the average time of three 10 m walking trials ",
+         "in each footwear condition at the first (Pre), middle (Mid) and final (Post) lab sessions ",
+         "(`data/raw/PWS (1).xlsx`). OJ08 has no Mid session. All tests are two-sided sign-flip permutation tests, ",
+         "with Avg (SE) of the paired differences; P values are not adjusted for the number of tests."),
+  "",
+  "**Table 8.** PWS (m/s) for each participant.",
+  "",
+  md_table(tbl_pws_data),
+  "**Table 9.** PWS in heels vs flats: each participant's heels - flats difference, averaged across the sessions with both conditions (All sessions) and within each session.",
+  "",
+  md_table(tbl_pws_footwear),
+  "**Table 10.** PWS in heels, Pre vs Post. The test across all participants is inferential; within-group tests are descriptive (min. attainable P = 0.125).",
+  "",
+  md_table(tbl_pws_prepost),
+  "**Table 11.** PWS compared with the 1.3 m/s speed of the walking trials analyzed in Q2: each participant's PWS - 1.3 m/s, averaged across sessions (All sessions) and within each session.",
+  "",
+  md_table(tbl_pws_trial),
   ""
 )
 summary_file <- file.path(repo_dir, "output", "statistics_summary.md")

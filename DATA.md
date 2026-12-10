@@ -211,6 +211,10 @@ by `build_participant_data_sheet.R`.
 - `output/tables/permutation_tests.csv`, `footwear_tests.csv`,
   `footwear_tests_by_visit.csv`, `regressions.csv`: the test results in
   machine-readable form.
+- `output/tables/preferred_walking_speed.csv`: preferred walking speed (m/s)
+  for each participant, footwear condition and session (Pre, Mid, Post), from
+  `data/raw/PWS (1).xlsx`; `preferred_walking_speed_tests.csv`: the Q4 tests
+  (heels - flats, heels Post - Pre, and PWS - 1.3 m/s).
 - `output/figures/*.pdf`: poster figures. The script comments describe the
   contents of each figure and the caveats to put in its legend.
   `flats_vs_heels_stance_summary_fig.pdf` combines, for GRF, EMA, AT force and
