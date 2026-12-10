@@ -1073,9 +1073,7 @@ steps_fig <- function(y, y_label, y_max, y_step) {
     theme_jap # square panels (aspect.ratio = 1 in theme_jap)
 }
 
-# Dashed line: 1500 steps per day in heels
-htd_steps_fig <- steps_fig(HTDSteps, "Steps in High Heels per Day", 3800, 500) +
-  geom_hline(yintercept = 1500, color = "black", linewidth = jap_line_width, linetype = "dashed")
+htd_steps_fig <- steps_fig(HTDSteps, "Steps in High Heels per Day", 3800, 500)
 total_steps_fig <- steps_fig(TotalSteps, "Total Steps per Day", 16000, 2500)
 
 # Journal of Applied Physiology format (see theme_jap)
