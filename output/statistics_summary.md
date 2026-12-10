@@ -56,17 +56,20 @@ Note: Users started with lower stiffness than Nonusers (Table 1). A lower baseli
 
 ## 3. Q2: Walking in heels vs flats
 
-**Table 5.** Per-participant values averaged across the visits with both conditions. GJ03 Pre is excluded (stance detection failed); BO11 Pre and DF07 Post have no walking data, and DF07 Pre has heels only.
+**Table 5.** Per-participant values averaged across the visits with both conditions. GJ03 Pre is excluded (stance detection failed); BO11 Pre and DF07 Post have no walking data, and DF07 Pre has heels only. AT displacement is AT elongation in mm (force / stiffness, equal to strain × slack length / 100), so unlike strain it does not depend on slack length.
 
-|Measure                         |Units |n  |Flats, Avg (SE) |Heels, Avg (SE) |Heels - flats, Avg (SE) |Heels > flats |P     |Min. attainable P |
-|:-------------------------------|:-----|:--|:---------------|:---------------|:-----------------------|:-------------|:-----|:-----------------|
-|Impact peak GRF (first half)    |BW    |7  |1.205 (0.021)   |1.259 (0.032)   |+0.054 (0.019)          |6 of 7        |0.047 |0.016             |
-|Push-off peak GRF (second half) |BW    |7  |1.149 (0.026)   |1.112 (0.020)   |-0.036 (0.022)          |2 of 7        |0.125 |0.016             |
-|EMA at push-off GRF peak        |r/R   |7  |0.284 (0.012)   |0.311 (0.014)   |+0.027 (0.003)          |7 of 7        |0.016 |0.016             |
-|Peak AT force                   |BW    |7  |4.12 (0.19)     |3.69 (0.16)     |-0.43 (0.08)            |0 of 7        |0.016 |0.016             |
-|Peak AT strain                  |%     |7  |6.40 (0.68)     |5.80 (0.68)     |-0.61 (0.08)            |0 of 7        |0.016 |0.016             |
-|Mean AT strain (stance)         |%     |7  |2.87 (0.31)     |2.20 (0.26)     |-0.68 (0.07)            |0 of 7        |0.016 |0.016             |
-|AT strain impulse               |% · s |7  |2.04 (0.21)     |1.59 (0.17)     |-0.46 (0.05)            |0 of 7        |0.016 |0.016             |
+|Measure                         |Units  |n  |Flats, Avg (SE) |Heels, Avg (SE) |Heels - flats, Avg (SE) |Heels > flats |P     |Min. attainable P |
+|:-------------------------------|:------|:--|:---------------|:---------------|:-----------------------|:-------------|:-----|:-----------------|
+|Impact peak GRF (first half)    |BW     |7  |1.205 (0.021)   |1.259 (0.032)   |+0.054 (0.019)          |6 of 7        |0.047 |0.016             |
+|Push-off peak GRF (second half) |BW     |7  |1.149 (0.026)   |1.112 (0.020)   |-0.036 (0.022)          |2 of 7        |0.125 |0.016             |
+|EMA at push-off GRF peak        |r/R    |7  |0.284 (0.012)   |0.311 (0.014)   |+0.027 (0.003)          |7 of 7        |0.016 |0.016             |
+|Peak AT force                   |BW     |7  |4.12 (0.19)     |3.69 (0.16)     |-0.43 (0.08)            |0 of 7        |0.016 |0.016             |
+|Peak AT strain                  |%      |7  |6.40 (0.68)     |5.80 (0.68)     |-0.61 (0.08)            |0 of 7        |0.016 |0.016             |
+|Mean AT strain (stance)         |%      |7  |2.87 (0.31)     |2.20 (0.26)     |-0.68 (0.07)            |0 of 7        |0.016 |0.016             |
+|AT strain impulse               |% · s  |7  |2.04 (0.21)     |1.59 (0.17)     |-0.46 (0.05)            |0 of 7        |0.016 |0.016             |
+|Peak AT displacement            |mm     |7  |10.61 (0.78)    |9.60 (0.83)     |-1.01 (0.12)            |0 of 7        |0.016 |0.016             |
+|Mean AT displacement (stance)   |mm     |7  |4.76 (0.37)     |3.63 (0.31)     |-1.13 (0.11)            |0 of 7        |0.016 |0.016             |
+|AT displacement impulse         |mm · s |7  |3.39 (0.25)     |2.63 (0.21)     |-0.77 (0.07)            |0 of 7        |0.016 |0.016             |
 
 **Table 6.** Robustness: the same comparison within each visit.
 
@@ -86,6 +89,12 @@ Note: Users started with lower stiffness than Nonusers (Table 1). A lower baseli
 |Mean AT strain (stance)         |Post  |7  |-0.63 (0.07)            |0 of 7        |0.016 |0.016             |
 |AT strain impulse               |Pre   |5  |-0.46 (0.06)            |0 of 5        |0.062 |0.062             |
 |AT strain impulse               |Post  |7  |-0.43 (0.05)            |0 of 7        |0.016 |0.016             |
+|Peak AT displacement            |Pre   |5  |-1.18 (0.26)            |0 of 5        |0.062 |0.062             |
+|Peak AT displacement            |Post  |7  |-0.88 (0.15)            |0 of 7        |0.016 |0.016             |
+|Mean AT displacement (stance)   |Pre   |5  |-1.18 (0.20)            |0 of 5        |0.062 |0.062             |
+|Mean AT displacement (stance)   |Post  |7  |-1.08 (0.11)            |0 of 7        |0.016 |0.016             |
+|AT displacement impulse         |Pre   |5  |-0.76 (0.11)            |0 of 5        |0.062 |0.062             |
+|AT displacement impulse         |Post  |7  |-0.74 (0.09)            |0 of 7        |0.016 |0.016             |
 
 ## 4. Q3: Dose-response
 

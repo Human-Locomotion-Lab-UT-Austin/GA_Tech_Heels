@@ -13,7 +13,8 @@
 #   Q2. Did walking in heels change the impact and push-off peaks of the
 #       ground reaction force (GRF), effective
 #       mechanical advantage (EMA), peak AT force, peak AT strain, mean AT
-#       strain, and AT strain impulse relative to flats?
+#       strain, AT strain impulse, and the same three measures as AT
+#       displacement (mm) relative to flats?
 #   Q3. Did the change in AT stiffness scale with daily steps in heels
 #       (dose-response)?
 #   Q4. Did preferred walking speed differ between heels and flats, did it
@@ -400,7 +401,12 @@ footwear_diff_by_time <- d |>
     peak_Fmtu_diff      = (heels_peak_Fmtu - flats_peak_Fmtu) / (Mass * g), # BW
     peak_strain_diff    = heels_peak_strain - flats_peak_strain,         # % strain
     mean_strain_diff    = heels_mean_strain - flats_mean_strain,         # % strain
-    strain_impulse_diff = heels_strain_impulse - flats_strain_impulse    # % strain * s
+    strain_impulse_diff = heels_strain_impulse - flats_strain_impulse,   # % strain * s
+    # AT displacement (elongation, mm) = strain * slack length (ATLength) / 100,
+    # i.e. force / stiffness, so it does not depend on the slack length
+    peak_disp_diff      = (heels_peak_strain - flats_peak_strain) * ATLength / 100,       # mm
+    mean_disp_diff      = (heels_mean_strain - flats_mean_strain) * ATLength / 100,       # mm
+    disp_impulse_diff   = (heels_strain_impulse - flats_strain_impulse) * ATLength / 100  # mm * s
   )
 
 # Primary analysis: one heels - flats difference per participant (one value per
@@ -416,6 +422,9 @@ peak_Fmtu_test      <- sign_flip_test(footwear_diff$peak_Fmtu_diff)
 strain_impulse_test <- sign_flip_test(footwear_diff$strain_impulse_diff)
 peak_strain_test    <- sign_flip_test(footwear_diff$peak_strain_diff)
 mean_strain_test    <- sign_flip_test(footwear_diff$mean_strain_diff)
+peak_disp_test      <- sign_flip_test(footwear_diff$peak_disp_diff)
+mean_disp_test      <- sign_flip_test(footwear_diff$mean_disp_diff)
+disp_impulse_test   <- sign_flip_test(footwear_diff$disp_impulse_diff)
 
 # Robustness: repeat each test within the Pre and Post visits separately, to
 # check that the footwear effect appears at both visits and is not driven by
@@ -447,7 +456,10 @@ perm_results <- list(
   "Peak AT force, heels - flats"       = peak_Fmtu_test,
   "Strain impulse, heels - flats"      = strain_impulse_test,
   "Peak strain, heels - flats"         = peak_strain_test,
-  "Mean strain, heels - flats"         = mean_strain_test
+  "Mean strain, heels - flats"         = mean_strain_test,
+  "Peak displacement, heels - flats"   = peak_disp_test,
+  "Mean displacement, heels - flats"   = mean_disp_test,
+  "Displacement impulse, heels - flats" = disp_impulse_test
 ) |>
   map(as_tibble) |>
   bind_rows(.id = "test") |>
@@ -1470,7 +1482,10 @@ footwear_measures <- tribble(
   "peak_Fmtu_diff",      "Peak AT force",                 "BW",      2,
   "peak_strain_diff",    "Peak AT strain",                "%",       2,
   "mean_strain_diff",    "Mean AT strain (stance)",       "%",       2,
-  "strain_impulse_diff", "AT strain impulse",             "% · s",   2
+  "strain_impulse_diff", "AT strain impulse",             "% · s",   2,
+  "peak_disp_diff",      "Peak AT displacement",          "mm",      2,
+  "mean_disp_diff",      "Mean AT displacement (stance)", "mm",      2,
+  "disp_impulse_diff",   "AT displacement impulse",       "mm · s",  2
 )
 
 # Flats and heels values for the same participants and visits as the Q2 tests:
@@ -1485,7 +1500,11 @@ footwear_levels <- d |>
     heels_peak_Fmtu      = heels_peak_Fmtu / (Mass * g), flats_peak_Fmtu = flats_peak_Fmtu / (Mass * g),
     heels_peak_strain,   flats_peak_strain,
     heels_mean_strain,   flats_mean_strain,
-    heels_strain_impulse, flats_strain_impulse
+    heels_strain_impulse, flats_strain_impulse,
+    heels_peak_disp      = heels_peak_strain * ATLength / 100, flats_peak_disp = flats_peak_strain * ATLength / 100,
+    heels_mean_disp      = heels_mean_strain * ATLength / 100, flats_mean_disp = flats_mean_strain * ATLength / 100,
+    heels_disp_impulse   = heels_strain_impulse * ATLength / 100,
+    flats_disp_impulse   = flats_strain_impulse * ATLength / 100
   ) |>
   pivot_longer(-c(ParticipantID, Time), names_to = c("condition", "measure"),
                names_pattern = "^(heels|flats)_(.*)$") |>
@@ -1500,7 +1519,9 @@ footwear_levels <- d |>
 q2_tests <- list(impact_Fr_diff = impact_GRF_test,
                  pushoff_Fr_diff = pushoff_GRF_test, EMA_pushoff_diff = EMA_test,
                  peak_Fmtu_diff = peak_Fmtu_test, peak_strain_diff = peak_strain_test,
-                 mean_strain_diff = mean_strain_test, strain_impulse_diff = strain_impulse_test) |>
+                 mean_strain_diff = mean_strain_test, strain_impulse_diff = strain_impulse_test,
+                 peak_disp_diff = peak_disp_test, mean_disp_diff = mean_disp_test,
+                 disp_impulse_diff = disp_impulse_test) |>
   map(as_tibble) |>
   bind_rows(.id = "measure")
 
@@ -1726,7 +1747,7 @@ summary_lines <- c(
   md_table(tbl_slack),
   "## 3. Q2: Walking in heels vs flats",
   "",
-  "**Table 5.** Per-participant values averaged across the visits with both conditions. GJ03 Pre is excluded (stance detection failed); BO11 Pre and DF07 Post have no walking data, and DF07 Pre has heels only.",
+  "**Table 5.** Per-participant values averaged across the visits with both conditions. GJ03 Pre is excluded (stance detection failed); BO11 Pre and DF07 Post have no walking data, and DF07 Pre has heels only. AT displacement is AT elongation in mm (force / stiffness, equal to strain × slack length / 100), so unlike strain it does not depend on slack length.",
   "",
   md_table(tbl_q2),
   "**Table 6.** Robustness: the same comparison within each visit.",
