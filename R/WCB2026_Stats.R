@@ -918,9 +918,7 @@ stiffness_diff_fig <- diff_data |>
        y = expression(paste(Delta, "Tendon Stiffness (%)"))) +
   theme_wcb() +
   theme_jap +
-  theme_jap_titled +
-  # asterisk over the Users bar
-  star_layer(1.5, with(filter(diff_data, compliance == "User"), mean(k_lin) + se(k_lin)) + 1.5)
+  theme_jap_titled
 
 # % change vs steps in heels; the standalone htd_steps_reg_fig (section 10)
 # keeps its poster sizes and statistics
