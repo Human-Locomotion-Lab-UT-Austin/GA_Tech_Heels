@@ -191,8 +191,8 @@ group_perm_test <- function(x, group, nperm = n_perm) {
   x_user <- x[group == "User"]
   x_nonuser <- x[group == "Nonuser"]
   welch_se <- sqrt(var(x_user) / length(x_user) + var(x_nonuser) / length(x_nonuser))
-  c(list(n = n, obs_diff = obs_diff, se = welch_se, ci_low = ci[1], ci_high = ci[2],
-         cohens_d = obs_diff / pooled_sd),
+  c(list(n = n, obs_diff = obs_diff, se = welch_se, pooled_sd = pooled_sd,
+         ci_low = ci[1], ci_high = ci[2], cohens_d = obs_diff / pooled_sd),
     perm_p(perm_diff, obs_diff),
     list(method = if (exact) "exact" else "Monte Carlo"))
 }
@@ -281,29 +281,29 @@ fmt_num <- function(x, digits) {
 # Standard error of the mean
 se <- function(x) sd(x) / sqrt(length(x))
 
-# Avg (SE) for a group, noting n when some participants have missing data
-fmt_avg_se <- function(x, digits) {
+# Avg (SD) for a group, noting n when some participants have missing data
+fmt_avg_sd <- function(x, digits) {
   n_total <- length(x)
   x <- x[!is.na(x)]
-  out <- paste0(fmt_num(mean(x), digits), " (", fmt_num(se(x), digits), ")")
+  out <- paste0(fmt_num(mean(x), digits), " (", fmt_num(sd(x), digits), ")")
   if (length(x) < n_total) paste0(out, " [n = ", length(x), "]") else out
 }
 
 summarize_baseline <- function(df, label) {
   tibble(Participant = label, Group = "",
          Sex = paste0(sum(df$Sex == "F"), " F / ", sum(df$Sex == "M"), " M"),
-         !!!imap(baseline_digits, ~ fmt_avg_se(df[[.y]], .x)))
+         !!!imap(baseline_digits, ~ fmt_avg_sd(df[[.y]], .x)))
 }
 
-# Table: individual participants, then Avg (SE) by group and overall.
+# Table: individual participants, then Avg (SD) by group and overall.
 baseline_table <- bind_rows(
   baseline |> mutate(across(all_of(names(baseline_digits)), ~ fmt_num(.x, baseline_digits[[cur_column()]]))) |>
     filter(Group == "Nonuser"),
-  summarize_baseline(filter(baseline, Group == "Nonuser"), "Nonusers, Avg (SE)"),
+  summarize_baseline(filter(baseline, Group == "Nonuser"), "Nonusers, Avg (SD)"),
   baseline |> mutate(across(all_of(names(baseline_digits)), ~ fmt_num(.x, baseline_digits[[cur_column()]]))) |>
     filter(Group == "User"),
-  summarize_baseline(filter(baseline, Group == "User"), "Users, Avg (SE)"),
-  summarize_baseline(baseline, "All, Avg (SE)")
+  summarize_baseline(filter(baseline, Group == "User"), "Users, Avg (SD)"),
+  summarize_baseline(baseline, "All, Avg (SD)")
 )
 print(baseline_table, n = Inf, width = Inf)
 write_csv(baseline_table, file.path(table_dir, "baseline_characteristics.csv"))
@@ -466,7 +466,7 @@ perm_results <- list(
   mutate(role = case_when(str_detect(test, ", (Users|Nonusers)$") ~ "descriptive",
                           str_detect(test, "^Slack length") ~ "secondary",
                           TRUE ~ "inferential")) |>
-  select(test, role, n, obs_diff, sd, se, ci_low, ci_high, n_positive, cohens_d, p_val, min_p, method)
+  select(test, role, n, obs_diff, sd, se, pooled_sd, ci_low, ci_high, n_positive, cohens_d, p_val, min_p, method)
 print(perm_results, width = Inf)
 
 
@@ -584,9 +584,9 @@ pws_footwear_rows <- c(list(`All sessions` = pws_wide |>
                              pws_wide$Session[!is.na(pws_wide$Heels) & !is.na(pws_wide$Flats)]))
 pws_footwear_tests <- imap(pws_footwear_rows, function(df, name) {
   t <- sign_flip_test(df$Heels - df$Flats)
-  tibble(Sessions = name, n = t$n, flats_mean = mean(df$Flats), flats_se = se(df$Flats),
-         heels_mean = mean(df$Heels), heels_se = se(df$Heels),
-         diff = t$obs_diff, diff_se = t$se, ci_low = t$ci_low, ci_high = t$ci_high,
+  tibble(Sessions = name, n = t$n, flats_mean = mean(df$Flats), flats_sd = sd(df$Flats),
+         heels_mean = mean(df$Heels), heels_sd = sd(df$Heels),
+         diff = t$obs_diff, diff_sd = t$sd, ci_low = t$ci_low, ci_high = t$ci_high,
          n_positive = t$n_positive, p_val = t$p_val, min_p = t$min_p)
 }) |>
   bind_rows()
@@ -604,9 +604,9 @@ pws_prepost_tests <- list(
 ) |>
   imap(function(df, name) {
     t <- sign_flip_test(df$Post - df$Pre)
-    tibble(Comparison = name, n = t$n, pre_mean = mean(df$Pre), pre_se = se(df$Pre),
-           post_mean = mean(df$Post), post_se = se(df$Post),
-           diff = t$obs_diff, diff_se = t$se, ci_low = t$ci_low, ci_high = t$ci_high,
+    tibble(Comparison = name, n = t$n, pre_mean = mean(df$Pre), pre_sd = sd(df$Pre),
+           post_mean = mean(df$Post), post_sd = sd(df$Post),
+           diff = t$obs_diff, diff_sd = t$sd, ci_low = t$ci_low, ci_high = t$ci_high,
            n_positive = t$n_positive, p_val = t$p_val, min_p = t$min_p)
   }) |>
   bind_rows()
@@ -623,7 +623,7 @@ pws_vs_trial <- pws |>
   group_by(Condition, Session) |>
   summarize({
     t <- sign_flip_test(speed, mu = 1.3)
-    tibble(n = t$n, mean = mean(speed), se = t$se, diff = t$obs_diff,
+    tibble(n = t$n, mean = mean(speed), sd = t$sd, diff = t$obs_diff,
            ci_low = t$ci_low, ci_high = t$ci_high,
            n_above = t$n_positive, p_val = t$p_val, min_p = t$min_p)
   }, .groups = "drop")
@@ -751,6 +751,11 @@ jap_width      <- 3.5 # in, single column
 jap_width_mid  <- 5   # in, 1.5 columns: same 8 pt text, so the plots are larger relative to it
 jap_point_size <- 1.2
 jap_line_width <- 0.3
+# Asterisk marking a significant comparison, centered over a bar with its
+# bottom at y (just above the error bar)
+star_layer <- function(x, y) {
+  annotate("text", x = x, y = y, label = "*", size = 12 / .pt, vjust = 0.2, fontface = "bold")
+}
 theme_jap <- theme(
   text         = element_text(family = "Helvetica", color = "black"),
   axis.title.x = element_text(size = 8, margin = margin(t = 3)),
@@ -913,7 +918,9 @@ stiffness_diff_fig <- diff_data |>
        y = expression(paste(Delta, "Tendon Stiffness (%)"))) +
   theme_wcb() +
   theme_jap +
-  theme_jap_titled
+  theme_jap_titled +
+  # asterisk over the Users bar
+  star_layer(1.5, with(filter(diff_data, compliance == "User"), mean(k_lin) + se(k_lin)) + 1.5)
 
 # % change vs steps in heels; the standalone htd_steps_reg_fig (section 10)
 # keeps its poster sizes and statistics
@@ -1052,8 +1059,9 @@ write_csv(step_group_tests, file.path(table_dir, "step_counts_group_tests.csv"))
 
 # Bar = group mean, error bar = SE, points = individual participants.
 # Participants with no step data (NA) are left out of that panel.
-steps_fig <- function(y, y_label, y_max, y_step) {
-  step_counts |>
+steps_fig <- function(y, y_label, y_max, y_step, star = FALSE) {
+  users <- step_counts |> filter(Compliance == "User") |> pull({{ y }}) |> na.omit()
+  p <- step_counts |>
     mutate(x_num = if_else(Compliance == "Nonuser", 1.15, 1.35),
            box_x = if_else(Compliance == "Nonuser", 1, 1.5)) |>
     ggplot(aes(x = box_x, y = {{ y }})) +
@@ -1071,9 +1079,12 @@ steps_fig <- function(y, y_label, y_max, y_step) {
     labs(x = NULL, y = y_label) + # tick labels name the groups # no panel titles: the y-axis titles name each measure
     theme_wcb() +
     theme_jap # square panels (aspect.ratio = 1 in theme_jap)
+  # asterisk over the Users bar
+  if (star) p <- p + star_layer(1.5, mean(users) + se(users) + 0.02 * y_max)
+  p
 }
 
-htd_steps_fig <- steps_fig(HTDSteps, "Steps in High Heels per Day", 3800, 500)
+htd_steps_fig <- steps_fig(HTDSteps, "Steps in High Heels per Day", 3800, 500, star = TRUE)
 total_steps_fig <- steps_fig(TotalSteps, "Total Steps per Day", 16000, 2500)
 
 # Journal of Applied Physiology format (see theme_jap)
@@ -1368,7 +1379,7 @@ padded_limits <- function(x) {
 # range of the earlier box plots (data range padded 8%, plus ggplot's 5%
 # expansion), so each bar is drawn from the bottom of the axis up to the mean.
 # Two short diagonal lines across the y-axis near its bottom mark the break.
-summary_bar_panel <- function(y, y_label) {
+summary_bar_panel <- function(y, y_label, star = FALSE) {
   y_lims    <- padded_limits(pull(heels_flats_comp, {{ y }})) # axis range unchanged
   y_bottom  <- y_lims[1] - 0.05 * diff(y_lims)           # bottom of the axis (5% expansion)
   y_top     <- y_lims[2] + 0.05 * diff(y_lims)
@@ -1423,7 +1434,9 @@ summary_bar_panel <- function(y, y_label) {
     labs(x = NULL, y = y_label) + # tick labels name the conditions
     theme_wcb() +
     theme_jap +
-    theme(axis.line.y = element_blank())
+    theme(axis.line.y = element_blank()) +
+    # asterisk over the heels bar
+    (if (star) star_layer(2.5, bars$ymax[bars$box_x == 2.5] + 0.02 * diff(y_lims)) else NULL)
 }
 
 stance_summary_fig <- jap_combine(
@@ -1433,11 +1446,11 @@ stance_summary_fig <- jap_combine(
     stance_panel(ema, "EMA (r/R)",
                  y_scale = scale_y_continuous(limits = c(0, ema_ymax),
                                               breaks = seq(0, ema_ymax, by = 0.25))),
-    summary_bar_panel(EMA_pushoff, "EMA (r/R)"),
+    summary_bar_panel(EMA_pushoff, "EMA (r/R)", star = TRUE),
     stance_panel(fmtu, "AT Force (BW)"),
-    summary_bar_panel(peak_Fmtu, "Peak AT Force (BW)"),
+    summary_bar_panel(peak_Fmtu, "Peak AT Force (BW)", star = TRUE),
     stance_panel(strain, "AT Strain (%)", show_x_title = TRUE),
-    summary_bar_panel(peak_strain, "Peak AT Strain (%)")
+    summary_bar_panel(peak_strain, "Peak AT Strain (%)", star = TRUE)
   ) |>
     # Panels fill their cells, and the figure height is set so the plotting
     # areas come out square; locking each panel to a square instead leaves
@@ -1468,7 +1481,7 @@ fmt_s <- function(x, digits) fmt(x, digits, flag = "+")
 fmt_pval <- function(p) {
   case_when(is.na(p) ~ "n/a", p < 0.001 ~ "< 0.001", TRUE ~ formatC(p, digits = 3, format = "f"))
 }
-# Difference or slope with its SE: "+1.2 (0.4)"
+# Estimate with its SD (or SE for the regression): "+1.2 (0.4)"
 fmt_est_se <- function(est, se, digits) paste0(fmt_s(est, digits), " (", fmt(se, digits), ")")
 # 95% CI: "-1.2 to +3.4"
 fmt_ci <- function(lo, hi, digits) paste0(fmt_s(lo, digits), " to ", fmt_s(hi, digits))
@@ -1491,7 +1504,7 @@ footwear_measures <- tribble(
 
 # Flats and heels values for the same participants and visits as the Q2 tests:
 # each participant's mean over the visits with both conditions, then the group
-# Avg (SE). heels mean - flats mean equals the tested mean difference.
+# Avg (SD). heels mean - flats mean equals the tested mean difference.
 footwear_levels <- d |>
   transmute(
     ParticipantID, Time,
@@ -1514,8 +1527,8 @@ footwear_levels <- d |>
   group_by(measure, ParticipantID) |>
   summarize(heels = mean(heels), flats = mean(flats), .groups = "drop") |>
   group_by(measure = paste0(measure, "_diff")) |>
-  summarize(n_levels = n(), flats_mean = mean(flats), flats_se = se(flats),
-            heels_mean = mean(heels), heels_se = se(heels))
+  summarize(n_levels = n(), flats_mean = mean(flats), flats_sd = sd(flats),
+            heels_mean = mean(heels), heels_sd = sd(heels))
 
 q2_tests <- list(impact_Fr_diff = impact_GRF_test,
                  pushoff_Fr_diff = pushoff_GRF_test, EMA_pushoff_diff = EMA_test,
@@ -1541,12 +1554,12 @@ baseline_test_row <- function(label, f) {
 }
 tbl_baseline <- bind_rows(
   baseline_table |>
-    filter(str_detect(Participant, "Avg \\(SE\\)")) |>
+    filter(str_detect(Participant, "Avg \\(SD\\)")) |>
     select(-Group) |>
     rename(` ` = Participant),
-  baseline_test_row("Users - Nonusers, Avg (SE)", function(t) {
+  baseline_test_row("Users - Nonusers, Avg (pooled SD)", function(t) {
     if (t$characteristic == "Sex") return("")
-    fmt_est_se(t$obs_diff, t$se, baseline_digits[[t$characteristic]])
+    fmt_est_se(t$obs_diff, t$pooled_sd, baseline_digits[[t$characteristic]])
   }),
   baseline_test_row("95% CI", function(t) {
     if (t$characteristic == "Sex") return("")
@@ -1557,12 +1570,12 @@ tbl_baseline <- bind_rows(
   baseline_test_row("Min. attainable P", function(t) fmt_pval(t$min_p))
 )
 
-# Two rows per measure (Users, then Nonusers) with n, Avg (SE) and range; the
-# Users - Nonusers difference, Avg (Welch SE), Cohen's d and permutation P are on
+# Two rows per measure (Users, then Nonusers) with n, Avg (SD) and range; the
+# Users - Nonusers difference, Avg (pooled SD), Cohen's d and permutation P are on
 # the first row of each measure. Plain text only (no HTML line breaks), so the
 # table reads correctly in any Markdown viewer.
 tbl_steps <- step_summary |>
-  left_join(select(step_group_tests, -n, diff_se = se), by = "measure") |> # n, se: per group, from step_summary
+  left_join(select(step_group_tests, -n, -se, diff_sd = pooled_sd), by = "measure") |> # n: per group, from step_summary
   mutate(Compliance = factor(Compliance, levels = c("User", "Nonuser"))) |>
   arrange(measure, Compliance) |>
   group_by(measure) |>
@@ -1572,9 +1585,9 @@ tbl_steps <- step_summary |>
     Measure = if_else(first, measure, ""),
     Group = if_else(Compliance == "User", "Users", "Nonusers"),
     n = as.character(n),
-    `Avg (SE)` = paste0(fmt(mean, 0), " (", fmt(se, 0), ")"),
+    `Avg (SD)` = paste0(fmt(mean, 0), " (", fmt(sd, 0), ")"),
     Range = paste0(fmt(min, 0), " to ", fmt(max, 0)),
-    `Users - Nonusers, Avg (SE)` = if_else(first, fmt_est_se(obs_diff, diff_se, 0), ""),
+    `Users - Nonusers, Avg (pooled SD)` = if_else(first, fmt_est_se(obs_diff, diff_sd, 0), ""),
     `95% CI` = if_else(first, fmt_ci(ci_low, ci_high, 0), ""),
     `Cohen's d` = if_else(first, fmt(cohens_d, 2), ""),
     P = if_else(first, fmt_pval(p_val), ""),
@@ -1591,7 +1604,7 @@ tbl_q1 <- imap(q1_rows, function(t, name) {
   tibble(
     Comparison = name,
     n = as.character(t$n),
-    `Avg % change (SE)` = fmt_est_se(t$obs_diff, t$se, 1),
+    `Avg % change (SD)` = fmt_est_se(t$obs_diff, if (is.null(t$pooled_sd)) t$sd else t$pooled_sd, 1),
     `95% CI` = fmt_ci(t$ci_low, t$ci_high, 1),
     `Increased` = if (is.null(t$n_positive)) "n/a" else paste0(t$n_positive, " of ", t$n),
     `Cohen's d` = if (is.null(t$cohens_d)) "n/a" else fmt(t$cohens_d, 2),
@@ -1609,16 +1622,16 @@ slack_rows <- list(Users = slack_user_test, Nonusers = slack_nonuser_test,
 slack_levels <- slack_data |>
   mutate(group = if_else(compliance == "User", "Users", "Nonusers")) |>
   group_by(group) |>
-  summarize(pre = paste0(fmt(mean(slack_pre), 1), " (", fmt(se(slack_pre), 1), ")"),
-            post = paste0(fmt(mean(slack_post), 1), " (", fmt(se(slack_post), 1), ")"))
+  summarize(pre = paste0(fmt(mean(slack_pre), 1), " (", fmt(sd(slack_pre), 1), ")"),
+            post = paste0(fmt(mean(slack_post), 1), " (", fmt(sd(slack_post), 1), ")"))
 tbl_slack <- imap(slack_rows, function(t, name) {
   lv <- filter(slack_levels, group == name)
   tibble(
     Comparison = name,
     n = as.character(t$n),
-    `Pre, Avg (SE)` = if (nrow(lv) == 1) lv$pre else "",
-    `Post, Avg (SE)` = if (nrow(lv) == 1) lv$post else "",
-    `Avg change, mm (SE)` = fmt_est_se(t$obs_diff, t$se, 1),
+    `Pre, Avg (SD)` = if (nrow(lv) == 1) lv$pre else "",
+    `Post, Avg (SD)` = if (nrow(lv) == 1) lv$post else "",
+    `Avg change, mm (SD)` = fmt_est_se(t$obs_diff, if (is.null(t$pooled_sd)) t$sd else t$pooled_sd, 1),
     `95% CI` = fmt_ci(t$ci_low, t$ci_high, 1),
     Increased = if (is.null(t$n_positive)) "n/a" else paste0(t$n_positive, " of ", t$n),
     `Cohen's d` = if (is.null(t$cohens_d)) "n/a" else fmt(t$cohens_d, 2),
@@ -1633,9 +1646,9 @@ tbl_q2 <- q2_summary |>
     Measure = label,
     Units = units,
     n = as.character(n),
-    `Flats, Avg (SE)` = paste0(fmt(flats_mean, digits), " (", fmt(flats_se, digits), ")"),
-    `Heels, Avg (SE)` = paste0(fmt(heels_mean, digits), " (", fmt(heels_se, digits), ")"),
-    `Heels - flats, Avg (SE)` = fmt_est_se(obs_diff, se, digits),
+    `Flats, Avg (SD)` = paste0(fmt(flats_mean, digits), " (", fmt(flats_sd, digits), ")"),
+    `Heels, Avg (SD)` = paste0(fmt(heels_mean, digits), " (", fmt(heels_sd, digits), ")"),
+    `Heels - flats, Avg (SD)` = fmt_est_se(obs_diff, sd, digits),
     `95% CI` = fmt_ci(ci_low, ci_high, digits),
     `Heels > flats` = paste0(n_positive, " of ", n),
     P = fmt_pval(p_val),
@@ -1651,7 +1664,7 @@ tbl_q2_visits <- footwear_by_time |>
     Measure = label,
     Visit = as.character(Time),
     n = as.character(n),
-    `Heels - flats, Avg (SE)` = fmt_est_se(obs_diff, se, digits),
+    `Heels - flats, Avg (SD)` = fmt_est_se(obs_diff, sd, digits),
     `95% CI` = fmt_ci(ci_low, ci_high, digits),
     `Heels > flats` = paste0(n_positive, " of ", n),
     P = fmt_pval(p_val),
@@ -1689,18 +1702,18 @@ tbl_pws_data <- pws |>
 
 tbl_pws_footwear <- pws_footwear_tests |>
   transmute(Sessions, n = as.character(n),
-            `Flats, Avg (SE)` = fmt_est_se(flats_mean, flats_se, 2) |> str_remove("^\\+"),
-            `Heels, Avg (SE)` = fmt_est_se(heels_mean, heels_se, 2) |> str_remove("^\\+"),
-            `Heels - flats, Avg (SE)` = fmt_est_se(diff, diff_se, 2),
+            `Flats, Avg (SD)` = fmt_est_se(flats_mean, flats_sd, 2) |> str_remove("^\\+"),
+            `Heels, Avg (SD)` = fmt_est_se(heels_mean, heels_sd, 2) |> str_remove("^\\+"),
+            `Heels - flats, Avg (SD)` = fmt_est_se(diff, diff_sd, 2),
             `95% CI` = fmt_ci(ci_low, ci_high, 2),
             `Heels > flats` = paste0(n_positive, " of ", n),
             P = fmt_pval(p_val), `Min. attainable P` = fmt_pval(min_p))
 
 tbl_pws_prepost <- pws_prepost_tests |>
   transmute(Comparison, n = as.character(n),
-            `Pre, Avg (SE)` = fmt_est_se(pre_mean, pre_se, 2) |> str_remove("^\\+"),
-            `Post, Avg (SE)` = fmt_est_se(post_mean, post_se, 2) |> str_remove("^\\+"),
-            `Post - Pre, Avg (SE)` = fmt_est_se(diff, diff_se, 2),
+            `Pre, Avg (SD)` = fmt_est_se(pre_mean, pre_sd, 2) |> str_remove("^\\+"),
+            `Post, Avg (SD)` = fmt_est_se(post_mean, post_sd, 2) |> str_remove("^\\+"),
+            `Post - Pre, Avg (SD)` = fmt_est_se(diff, diff_sd, 2),
             `95% CI` = fmt_ci(ci_low, ci_high, 2),
             Increased = paste0(n_positive, " of ", n),
             P = fmt_pval(p_val), `Min. attainable P` = fmt_pval(min_p),
@@ -1708,8 +1721,8 @@ tbl_pws_prepost <- pws_prepost_tests |>
 
 tbl_pws_trial <- pws_vs_trial |>
   transmute(Footwear = Condition, Sessions = as.character(Session), n = as.character(n),
-            `PWS, Avg (SE)` = fmt_est_se(mean, se, 2) |> str_remove("^\\+"),
-            `PWS - 1.3, Avg (SE)` = fmt_est_se(diff, se, 2),
+            `PWS, Avg (SD)` = fmt_est_se(mean, sd, 2) |> str_remove("^\\+"),
+            `PWS - 1.3, Avg (SD)` = fmt_est_se(diff, sd, 2),
             `95% CI` = fmt_ci(ci_low, ci_high, 2),
             `Above 1.3` = paste0(n_above, " of ", n),
             P = fmt_pval(p_val), `Min. attainable P` = fmt_pval(min_p))
@@ -1725,23 +1738,23 @@ summary_lines <- c(
   "## Statistical methods",
   "",
   "- All tests are two-sided permutation tests with the null distribution enumerated exactly (every possible sign combination, group assignment or pairing), at alpha = 0.05.",
-  "- **Q1 (stiffness change):** the primary test compares the mean Pre to Post % change in linear AT stiffness between Users and Nonusers (group labels reassigned; 70 possible assignments). Differences are reported as Avg (SE) with a 95% CI, using the Welch (unpooled) SE and CI for group differences; Cohen's d uses the pooled SD. Within-group changes are descriptive: with 4 participants the sign-flip test cannot give P below 0.125.",
-  "- **Q2 (heels vs flats):** sign-flip test on each participant's heels - flats difference, averaged across the Pre and Post visits that had both conditions. Differences are Avg (SE) of the paired differences with t-based 95% CIs. Robustness: the same test within each visit separately. GRF peaks are of the resultant GRF in each stance: impact peak = the highest peak in the first half of stance (the weight-acceptance peak, ~25% of stance; the brief heel-strike transient is removed by the 10 Hz filter); push-off peak = the highest peak in the second half (~75-80%). Both peaks were found in every stance analyzed.",
-  "- **Q3 (dose-response):** simple linear regression of % change in stiffness on daily steps in heels. The slope is tested by permuting the outcomes across participants (8! = 40,320 pairings); its SE and t-based 95% CI are from the linear model; r's SE is sqrt((1 - r²) / (n - 2)) and its 95% CI uses Fisher's z. P (regression) is the conventional t-test P from the linear model, shown for comparison.",
+  "- **Q1 (stiffness change):** the primary test compares the mean Pre to Post % change in linear AT stiffness between Users and Nonusers (group labels reassigned; 70 possible assignments). Values are Avg (SD). Within-group changes show the SD of the individual changes; Users - Nonusers differences show the pooled SD (the SD used for Cohen's d) with a Welch 95% CI. Within-group changes are descriptive: with 4 participants the sign-flip test cannot give P below 0.125.",
+  "- **Q2 (heels vs flats):** sign-flip test on each participant's heels - flats difference, averaged across the Pre and Post visits that had both conditions. Differences are Avg (SD) of the paired differences with t-based 95% CIs. Robustness: the same test within each visit separately. GRF peaks are of the resultant GRF in each stance: impact peak = the highest peak in the first half of stance (the weight-acceptance peak, ~25% of stance; the brief heel-strike transient is removed by the 10 Hz filter); push-off peak = the highest peak in the second half (~75-80%). Both peaks were found in every stance analyzed.",
+  "- **Q3 (dose-response):** simple linear regression of % change in stiffness on daily steps in heels. The slope is tested by permuting the outcomes across participants (8! = 40,320 pairings); its SE and t-based 95% CI are from the linear model; r's SE is sqrt((1 - r²) / (n - 2)) and its 95% CI uses Fisher's z. These are the only SEs in the sheet: a slope or correlation has no SD. P (regression) is the conventional t-test P from the linear model, shown for comparison.",
   "- **Min. attainable P** is the smallest P value the design can produce for that test.",
   "- GRF and AT force are in body weights (BW). Summary values are calculated within each stance (heel strike to toe-off) and averaged over the 12-15 stances of each 15 s walking trial at 1.3 m/s.",
   "",
   "## 1. Participants and intervention exposure",
   "",
-  paste0("**Table 1.** Baseline characteristics at the Pre visit, Avg (SE), and the Users - Nonusers ",
-         "difference in each (exact group permutation test with Welch SE and 95% CI, and Cohen's d; ",
+  paste0("**Table 1.** Baseline characteristics at the Pre visit, Avg (SD), and the Users - Nonusers ",
+         "difference in each, Avg (pooled SD) (exact group permutation test with Welch 95% CI, and Cohen's d; ",
          "Fisher's exact test for sex). Participants without a step count are left out of that comparison. ",
          "With 4 per group these tests have little power, so a non-significant P does not show the groups were comparable. ",
          "Individual values are in `output/tables/baseline_characteristics.csv`."),
   "",
   md_table(tbl_baseline),
   paste0("**Table 2.** Daily step counts during the intervention (one average per participant) ",
-         "and the Users - Nonusers difference (exact group permutation test; Welch SE and 95% CI). ",
+         "and the Users - Nonusers difference, Avg (pooled SD) (exact group permutation test; Welch 95% CI). ",
          paste0(steps_missing$ids, " have no ", tolower(steps_missing$measure), " count",
                 collapse = "; "), ". ",
          "Groups were defined by steps in heels (Users > 1,500/day, Nonusers < 1,000/day), ",
@@ -1752,12 +1765,12 @@ summary_lines <- c(
   md_table(tbl_steps),
   "## 2. Q1: Change in AT stiffness and slack length, Pre to Post",
   "",
-  "**Table 3.** % change in linear AT stiffness. Users vs Nonusers is the primary test; within-group P values are descriptive.",
+  "**Table 3.** % change in linear AT stiffness. Users vs Nonusers is the primary test; within-group P values are descriptive. The SD is of the individual changes within a group, and the pooled SD for Users - Nonusers.",
   "",
   md_table(tbl_q1),
   "Note: Users started with lower stiffness than Nonusers (Table 1). A lower baseline gives a larger % change for the same absolute change and may also reflect regression to the mean; with 4 per group this cannot be adjusted for.",
   "",
-  "**Table 4.** Pre to Post change in AT slack length (mm), tested as in Table 3 (Users vs Nonusers by exact group permutation with Welch SE and 95% CI; within-group sign-flip tests are descriptive). Slack length is not used to calculate stiffness, but it is the reference length for strain, so a change in it affects strain comparisons between visits.",
+  "**Table 4.** Pre to Post change in AT slack length (mm), tested as in Table 3 (Users vs Nonusers by exact group permutation with Welch 95% CI; within-group sign-flip tests are descriptive). Slack length is not used to calculate stiffness, but it is the reference length for strain, so a change in it affects strain comparisons between visits.",
   "",
   md_table(tbl_slack),
   "## 3. Q2: Walking in heels vs flats",
@@ -1778,7 +1791,7 @@ summary_lines <- c(
   paste0("Preferred walking speed (PWS, m/s) is 10 m divided by the average time of three 10 m walking trials ",
          "in each footwear condition at the first (Pre), middle (Mid) and final (Post) lab sessions ",
          "(`data/raw/PWS (1).xlsx`). OJ08 has no Mid session. All tests are two-sided sign-flip permutation tests, ",
-         "with Avg (SE) and t-based 95% CI of the paired differences; P values are not adjusted for the number of tests."),
+         "with Avg (SD) and t-based 95% CI of the paired differences; P values are not adjusted for the number of tests."),
   "",
   "**Table 8.** PWS (m/s) for each participant.",
   "",
