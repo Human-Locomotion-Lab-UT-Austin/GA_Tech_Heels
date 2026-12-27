@@ -1327,13 +1327,30 @@ stance_x_scale_jap <- scale_x_continuous(
   expand = expansion(mult = c(0, 0.02))
 )
 
+# y-axis for the stance panels: starts at exactly 0 (no padding below), so the
+# x- and y-axes meet at 0 and share the x-axis "0" label (the y-axis 0 label is
+# left blank). Values just below 0 (e.g. the small dip in AT force and strain
+# at heel strike) are clipped at the axis.
+stance_y_scale <- function(...) {
+  scale_y_continuous(
+    ...,
+    expand = expansion(mult = c(0, 0.05)),
+    oob    = scales::oob_keep,
+    labels = function(b) {
+      l <- format(b, trim = TRUE)
+      l[!is.na(b) & b == 0] <- ""
+      l
+    }
+  )
+}
+
 # Mean time series over stance, heels vs flats. Flats are drawn last so the
 # dashed line stays visible where it overlaps the solid heels line. The legend
 # is drawn in one panel only (bottom center of the rGRF panel, in the empty
 # space below the curves between the two peaks),
 # and the x-axis title on the bottom row only.
 stance_panel <- function(y, y_label, show_legend = FALSE, show_x_title = FALSE,
-                         y_scale = scale_y_continuous()) {
+                         y_scale = stance_y_scale(limits = c(0, NA))) {
   stance_means |>
     filter(!is.na({{ y }})) |> # EMA crossing points have no GRF, force or strain
     mutate(Condition = factor(Condition, levels = c("HEEL", "FLAT"))) |> # draw order: flats on top
@@ -1442,7 +1459,7 @@ stance_summary_fig <- jap_combine(
     stance_panel(grf, "rGRF (BW)", show_legend = TRUE),
     summary_bar_panel(pushoff_Fr, "rGRF (BW)"),
     stance_panel(ema, "EMA (r/R)",
-                 y_scale = scale_y_continuous(limits = c(0, ema_ymax),
+                 y_scale = stance_y_scale(limits = c(0, ema_ymax),
                                               breaks = seq(0, ema_ymax, by = 0.25))),
     summary_bar_panel(EMA_pushoff, "EMA (r/R)", star = TRUE),
     stance_panel(fmtu, "AT Force (BW)"),
