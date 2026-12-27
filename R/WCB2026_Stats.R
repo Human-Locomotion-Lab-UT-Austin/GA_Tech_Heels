@@ -1324,23 +1324,24 @@ stance_means <- participant_curves |>
 # toe-off, stated in the legend), since the event labels do not fit at 8 pt
 stance_x_scale_jap <- scale_x_continuous(
   name = "Stance (%)", breaks = seq(0, 100, by = 25), limits = c(0, 100),
-  expand = expansion(mult = c(0, 0.02))
+  expand = expansion(mult = c(0, 0.02)),
+  # the x-axis 0 label is left blank; the y-axis 0 label marks the shared origin
+  labels = function(b) {
+    l <- format(b, trim = TRUE)
+    l[!is.na(b) & b == 0] <- ""
+    l
+  }
 )
 
 # y-axis for the stance panels: starts at exactly 0 (no padding below), so the
-# x- and y-axes meet at 0 and share the x-axis "0" label (the y-axis 0 label is
+# x- and y-axes meet at 0 and share the y-axis "0" label (the x-axis 0 label is
 # left blank). Values just below 0 (e.g. the small dip in AT force and strain
 # at heel strike) are clipped at the axis.
 stance_y_scale <- function(...) {
   scale_y_continuous(
     ...,
     expand = expansion(mult = c(0, 0.05)),
-    oob    = scales::oob_keep,
-    labels = function(b) {
-      l <- format(b, trim = TRUE)
-      l[!is.na(b) & b == 0] <- ""
-      l
-    }
+    oob    = scales::oob_keep
   )
 }
 
