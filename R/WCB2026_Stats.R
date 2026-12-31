@@ -702,7 +702,8 @@ paired_box_fig <- function(data, y, line_group, x_labels, title, subtitle, y_lab
 # r and the permutation P for the primary predictor, and r with its 95% CI for
 # supplementary predictors (see section 8)
 reg_fig <- function(predictor, x_label, x_scale, title = NULL, axis_title_size = 26,
-                    point_size = 6, line_width = 1, line_color = col_dark) {
+                    point_size = 6, point_alpha = 0.7, line_width = 1,
+                    line_color = col_dark) {
   res <- filter(reg_results, .data$predictor == !!predictor)
   f <- function(v) formatC(v, digits = 2, format = "f")
   f1 <- function(v) formatC(v, digits = 1, format = "f", flag = "+")
@@ -714,7 +715,7 @@ reg_fig <- function(predictor, x_label, x_scale, title = NULL, axis_title_size =
     paste0("r = ", f(res$r), " (95% CI ", f(res$r_ci_low), " to ", f(res$r_ci_high), ")")
   }
   ggplot(reg_data, aes(x = .data[[predictor]], y = k_lin, color = ParticipantID)) +
-    geom_point(size = point_size, alpha = 0.7) +
+    geom_point(size = point_size, alpha = point_alpha) +
     geom_smooth(method = "lm", formula = y ~ x, se = FALSE, color = line_color,
                 linewidth = line_width, fullrange = TRUE) +
     x_scale +
@@ -926,7 +927,8 @@ stiffness_diff_fig <- diff_data |>
 stiffness_steps_fig <- reg_fig(
   "htd_steps", "Steps in Heels per Day",
   scale_x_continuous(breaks = c(0, 2, 4), limits = c(0, 4), labels = scales::label_comma(scale = 1000)),
-  point_size = 1.5, line_width = 0.5, line_color = "black"
+  # opaque points: transparent ones show a darker ring where fill and border overlap
+  point_size = 1.5, point_alpha = 1, line_width = 0.5, line_color = "black"
 ) +
   labs(title = "Steps in Heels", subtitle = NULL) +
   theme_jap +
