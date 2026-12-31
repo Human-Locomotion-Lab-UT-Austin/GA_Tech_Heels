@@ -928,7 +928,7 @@ stiffness_steps_fig <- reg_fig(
   "htd_steps", "Steps in Heels per Day",
   scale_x_continuous(breaks = c(0, 2, 4), limits = c(0, 4), labels = scales::label_comma(scale = 1000)),
   # opaque points: transparent ones show a darker ring where fill and border overlap
-  point_size = 1.5, point_alpha = 1, line_width = 0.5, line_color = "black"
+  point_size = jap_point_size, point_alpha = 1, line_width = 0.5, line_color = "black"
 ) +
   labs(title = "Steps in Heels", subtitle = NULL) +
   theme_jap +
